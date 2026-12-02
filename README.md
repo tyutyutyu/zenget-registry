@@ -101,10 +101,28 @@ Limits:
 indexed repository's latest upstream release tag against
 `registry-state.json`, re-runs the shared smoke matrix via `workflow_call`
 for the changed or never-tested recipes, and then opens a PR refreshing the
-tested tags. **Pilot caveat:** this repository currently has no GitHub remote,
-so the final `gh pr create` step is committed but cannot be exercised here; it
-requires a real remote plus the branch protection / ruleset model from
-decision-0002.
+tested tags and squash-merges it without human review. The PR changes only
+`registry-state.json`.
+
+The PR is opened and merged with the `GITHUB_TOKEN`, which has two
+consequences:
+
+- The repository setting **Settings → Actions → General → Allow GitHub Actions
+  to create and approve pull requests** must stay enabled; without it the
+  `gh pr create` step fails.
+- GitHub does not start workflows for events caused by the `GITHUB_TOKEN`, so
+  `verify.yml` runs neither on the PR nor on its merge commit. The updater job
+  runs `scripts/validate.py`, the check behind `verify.yml`, itself before it
+  commits. That script validates the recipes and the index; it does not
+  inspect `registry-state.json`.
+
+The job records as tested only the recipes the smoke job ran for, and it opens
+the PR only when the workflow runs from `main`.
+
+If the merge fails, the PR stays open and the run fails; merge it manually.
+
+**Pilot caveat:** the unreviewed merge is a pilot convenience. Revisit it
+against the review model of decision-0002 before any production launch.
 
 ## Workflow security policy
 
