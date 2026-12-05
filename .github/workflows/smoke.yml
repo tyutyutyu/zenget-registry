@@ -51,7 +51,7 @@ jobs:
     outputs:
       recipes: ${{ steps.select.outputs.recipes }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         with:
           fetch-depth: 0
       - id: select
@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
       - name: Install tools
         run: ${{ matrix.setup }}
       - name: Smoke test recipes
@@ -112,9 +112,9 @@ jobs:
     if: needs.select.outputs.recipes != '[]'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v4.4.0
+      - uses: docker/setup-qemu-action@v3.7.0
+      - uses: docker/setup-buildx-action@v3.12.0
       - name: Smoke test recipes on linux/arm64 (QEMU emulated)
         run: |
           echo "$RECIPES" | python3 -c 'import json,sys; [print(r) for r in json.load(sys.stdin)]' \
