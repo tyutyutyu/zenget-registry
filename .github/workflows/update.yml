@@ -21,7 +21,7 @@ jobs:
     outputs:
       recipes: ${{ steps.detect.outputs.recipes }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - id: detect
         name: Find recipes whose upstream tag changed (or were never tested)
         env:
@@ -77,7 +77,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - name: Refresh registry-state.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
