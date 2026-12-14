@@ -10,8 +10,8 @@
       "tested_at": "2026-11-18"
     },
     "mikefarah/yq": {
-      "tag": "v4.54.3",
-      "tested_at": "2026-11-18"
+      "tag": "v4.55.1",
+      "tested_at": "2026-12-14"
     },
     "sharkdp/fd": {
       "tag": "v10.5.2",
