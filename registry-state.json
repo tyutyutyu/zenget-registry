@@ -6,12 +6,12 @@
       "tested_at": "2026-11-18"
     },
     "junegunn/fzf": {
-      "tag": "v0.75.0",
-      "tested_at": "2026-11-18"
+      "tag": "v0.76.0",
+      "tested_at": "2026-12-19"
     },
     "mikefarah/yq": {
-      "tag": "v4.54.3",
-      "tested_at": "2026-11-18"
+      "tag": "v4.55.1",
+      "tested_at": "2026-12-19"
     },
     "sharkdp/fd": {
       "tag": "v10.5.2",
