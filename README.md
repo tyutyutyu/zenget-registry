@@ -101,25 +101,27 @@ Limits:
 indexed repository's latest upstream release tag against
 `registry-state.json`, re-runs the shared smoke matrix via `workflow_call`
 for the changed or never-tested recipes, and then opens a PR refreshing the
-tested tags and squash-merges it without human review. The PR changes only
+tested tags and squash-merges it through auto-merge, without human review, once
+the required `verify` check passes. The PR changes only `registry-state.json`.
+
+The PR is opened with the token of a dedicated GitHub App, because GitHub holds
+the `verify.yml` run of a PR opened with the `GITHUB_TOKEN` for manual approval.
+The updater needs:
+
+- a GitHub App with the repository permissions **Contents: read and write** and
+  **Pull requests: read and write**, installed only on this repository;
+- the Actions secrets `UPDATER_APP_ID` (the App's client ID) and
+  `UPDATER_APP_PRIVATE_KEY` (its private key in PEM format).
+
+Without them the run fails before it pushes a branch or opens a PR. The `verify`
+check validates the recipes and the index; it does not inspect
 `registry-state.json`.
-
-The PR is opened and merged with the `GITHUB_TOKEN`, which has two
-consequences:
-
-- The repository setting **Settings → Actions → General → Allow GitHub Actions
-  to create and approve pull requests** must stay enabled; without it the
-  `gh pr create` step fails.
-- GitHub does not start workflows for events caused by the `GITHUB_TOKEN`, so
-  `verify.yml` runs neither on the PR nor on its merge commit. The updater job
-  runs `scripts/validate.py`, the check behind `verify.yml`, itself before it
-  commits. That script validates the recipes and the index; it does not
-  inspect `registry-state.json`.
 
 The job records as tested only the recipes the smoke job ran for, and it opens
 the PR only when the workflow runs from `main`.
 
-If the merge fails, the PR stays open and the run fails; merge it manually.
+If the PR is not merged within about ten minutes, the run fails and the PR stays
+open; check its `verify` run.
 
 **Pilot caveat:** the unreviewed merge is a pilot convenience. Revisit it
 against the review model of decision-0002 before any production launch.
@@ -130,13 +132,14 @@ against the review model of decision-0002 before any production launch.
   `docker/setup-qemu-action@v3`, and `docker/setup-buildx-action@v3`
   (documented exceptions; everything else is bash, python3 stdlib, and the
   docker CLI). Any future third-party action must be pinned to a full commit
-  SHA and justified in the PR.
-- Workflows run with the `GITHUB_TOKEN` restricted to `contents: read` by
-  default (the updater's PR job elevates `contents: write` and
-  `pull-requests: write` explicitly, in its own job).
+  SHA and justified in the PR. `actions/create-github-app-token` is pinned this
+  way; it creates the updater's App token.
+- Workflows run with the `GITHUB_TOKEN` restricted to `contents: read`.
 - The GitHub API is called with `curl`/urllib and `GITHUB_TOKEN`; no
-  third-party API clients, no personal access tokens, **no repository
-  secrets** are used or stored.
+  third-party API clients and no personal access tokens are used.
+- The only repository secrets are `UPDATER_APP_ID` and
+  `UPDATER_APP_PRIVATE_KEY`. Only the updater's PR job reads them, after
+  validation; the smoke jobs, which run upstream binaries, never receive them.
 
 ## License
 
