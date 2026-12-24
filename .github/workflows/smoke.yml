@@ -119,7 +119,7 @@ jobs:
         run: |
           echo "$RECIPES" | python3 -c 'import json,sys; [print(r) for r in json.load(sys.stdin)]' \
             | while IFS= read -r repo; do
-                docker run --rm --platform linux/arm64 -v "$PWD:/ws" -w /ws debian:stable-slim \
+                docker run --rm --platform linux/arm64 -e GH_TOKEN -v "$PWD:/ws" -w /ws debian:stable-slim \
                   sh -c "apt-get update && apt-get install -y --no-install-recommends curl ca-certificates python3 && sh scripts/smoke.sh $repo"
               done
         env:
