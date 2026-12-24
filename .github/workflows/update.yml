@@ -3,8 +3,9 @@ name: update
 # Scheduled updater: compare the upstream latest-release tag of every indexed
 # repository against registry-state.json, smoke test the changed (or never
 # tested) recipes with the shared smoke matrix, then open a PR refreshing
-# registry-state.json and squash-merge it without human review. See README.md
-# ("Scheduled updater") for the repository setting this depends on.
+# registry-state.json and let auto-merge squash-merge it, without human review,
+# once the required verify check passes. See README.md ("Scheduled updater") for
+# the GitHub App this depends on.
 
 on:
   workflow_dispatch:
@@ -73,11 +74,10 @@ jobs:
     # branch must not carry that branch's changes into main.
     if: needs.detect.outputs.recipes != '[]' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Refresh registry-state.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -120,14 +120,23 @@ jobs:
               handle.write("\n")
           PYEOF
       - name: Validate the registry
-        # Same check as `task dev:verify`. It runs here because neither a PR
-        # opened with GITHUB_TOKEN nor its merge commit triggers verify.yml.
+        # Same check as `task dev:verify`, run before anything is pushed.
         run: python3 scripts/validate.py
+      - name: Create the updater App token
+        # GitHub holds the verify run of a PR opened with GITHUB_TOKEN for
+        # manual approval, so the PR must come from a GitHub App.
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.UPDATER_APP_ID }}
+          private-key: ${{ secrets.UPDATER_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Commit, push, open PR and merge it
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MERGE_ATTEMPTS: 5
-          MERGE_RETRY_SECONDS: 10
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          MERGE_POLLS: 60
+          MERGE_POLL_SECONDS: 10
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -135,17 +144,18 @@ jobs:
           git checkout -b "$BRANCH"
           git add registry-state.json
           git commit -m "chore: refresh registry-state.json after upstream smoke tests"
+          gh auth setup-git
           git push -u origin "$BRANCH"
           PR_URL="$(gh pr create --title "chore: refresh registry-state.json" \
             --body "Scheduled updater smoke-tested the changed upstream releases and refreshed the tested tags. Generated and merged by .github/workflows/update.yml.")"
-          # GitHub computes mergeability asynchronously after the PR is opened,
-          # so the first merge attempts can be refused.
-          for attempt in $(seq 1 "$MERGE_ATTEMPTS"); do
-            if gh pr merge "$PR_URL" --squash; then
-              exit 0
-            fi
-            echo "::warning::merge attempt $attempt of $MERGE_ATTEMPTS failed for $PR_URL"
-            sleep "$MERGE_RETRY_SECONDS"
+          gh pr merge "$PR_URL" --auto --squash
+          for _ in $(seq 1 "$MERGE_POLLS"); do
+            STATE="$(gh pr view "$PR_URL" --json state --jq .state)"
+            case "$STATE" in
+              MERGED) exit 0 ;;
+              CLOSED) echo "::error::$PR_URL was closed without merging"; exit 1 ;;
+            esac
+            sleep "$MERGE_POLL_SECONDS"
           done
-          echo "::error::could not merge $PR_URL; merge it manually"
+          echo "::error::$PR_URL was not merged in time; check its verify run"
           exit 1
